@@ -1,17 +1,22 @@
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 import html
+import random
 import re
+import time
+from typing import Dict, List
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
-from datetime import datetime, timezone
-from email.utils import parsedate_to_datetime
-from typing import Dict, List
 
 TRUSTED_PUBLISHERS = [
     "dawn", "geo news", "geo.tv", "ary news", "tribune", "express tribune",
     "bbc", "reuters", "associated press", "ap news", "app", "pid",
     "al jazeera", "the news", "samaa", "dunya news", "jang", "afd.fr",
     "un.org", "who.int", "worldbank.org",
+    "bloomberg", "cnbc", "financial times", "ft.com", "wsj", "forbes",
+    "techcrunch", "the verge", "wired", "coindesk", "cointelegraph",
 ]
 
 STOPWORDS = {
@@ -32,6 +37,18 @@ CONTRADICT_MARKERS = [
     "did not", "didn't", "does not", "doesn't", "never", "not true",
     "no evidence", "denies", "denied", "unfounded", "fabricated",
     "جھوٹ", "غلط", "جعلی", "تردید", "بے بنیاد",
+]
+
+_HEADLINES_CACHE = {"ts": 0.0, "items": []}
+_CACHE_TTL_SECONDS = 600  # 10 minutes
+
+LIVE_RSS_FEEDS = [
+    ("Crypto", "en", "https://news.google.com/rss/search?q=bitcoin+OR+cryptocurrency+OR+ethereum+when:7d&hl=en-US&gl=US&ceid=US:en"),
+    ("Finance", "en", "https://news.google.com/rss/headlines/section/topic/BUSINESS?hl=en-US&gl=US&ceid=US:en"),
+    ("AI & Tech", "en", "https://news.google.com/rss/headlines/section/topic/TECHNOLOGY?hl=en-US&gl=US&ceid=US:en"),
+    ("Health", "en", "https://news.google.com/rss/headlines/section/topic/HEALTH?hl=en-PK&gl=PK&ceid=PK:en"),
+    ("News", "en", "https://news.google.com/rss/headlines/section/topic/WORLD?hl=en-PK&gl=PK&ceid=PK:en"),
+    ("Urdu News", "ur", "https://news.google.com/rss?hl=ur&gl=PK&ceid=PK:ur"),
 ]
 
 
@@ -192,10 +209,10 @@ def _search_google_news_rss(
             if not _is_recent(pub_date, max_days=max_days):
                 continue
 
-            raw_title = (item.findtext("title") or "").strip()
+            raw_title = html.unescape((item.findtext("title") or "").strip())
             link = (item.findtext("link") or "").strip()
             pub_el = item.find("source")
-            publisher = (pub_el.text or "Unknown").strip() if pub_el is not None else "Unknown"
+            publisher = html.unescape((pub_el.text or "Unknown").strip()) if pub_el is not None else "Unknown"
 
             title = raw_title
             if publisher != "Unknown" and raw_title.endswith(f" - {publisher}"):
@@ -236,3 +253,80 @@ def verify_with_sources(claim_text: str, max_results: int = 5) -> List[Dict]:
     for r in trimmed:
         r.pop("_trusted", None)
     return trimmed
+
+
+def _fetch_single_feed(category: str, lang: str, feed_url: str, per_feed: int = 6) -> List[Dict]:
+    req = urllib.request.Request(
+        feed_url,
+        headers={"User-Agent": "Mozilla/5.0 (compatible; TruthLensAI/1.5)"},
+    )
+    items: List[Dict] = []
+    try:
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            xml_data = resp.read()
+        root = ET.fromstring(xml_data)
+        for item in root.findall("./channel/item")[:per_feed]:
+            raw_title = html.unescape((item.findtext("title") or "").strip())
+            link = (item.findtext("link") or "").strip()
+            pub_date = (item.findtext("pubDate") or "").strip()
+            pub_el = item.find("source")
+            publisher = html.unescape((pub_el.text or "News Wire").strip()) if pub_el is not None else "News Wire"
+
+            title = raw_title
+            if publisher != "News Wire" and raw_title.endswith(f" - {publisher}"):
+                title = raw_title[: -(len(publisher) + 3)].strip()
+
+            if not title:
+                continue
+
+            items.append(
+                {
+                    "title": title,
+                    "publisher": publisher,
+                    "url": link,
+                    "published": pub_date,
+                    "category": category,
+                    "language": lang,
+                }
+            )
+    except Exception as exc:
+        print(f"[WARNING] Live headlines feed failed ({category}): {exc}")
+    return items
+
+
+def fetch_live_headlines(limit: int = 30, force_refresh: bool = False) -> List[Dict]:
+    now = time.time()
+    if (
+        not force_refresh
+        and _HEADLINES_CACHE["items"]
+        and (now - _HEADLINES_CACHE["ts"]) < _CACHE_TTL_SECONDS
+    ):
+        items = list(_HEADLINES_CACHE["items"])
+        random.shuffle(items)
+        return items[:limit]
+
+    collected: List[Dict] = []
+    seen_titles = set()
+
+    with ThreadPoolExecutor(max_workers=len(LIVE_RSS_FEEDS)) as executor:
+        futures = [
+            executor.submit(_fetch_single_feed, category, lang, feed_url, 6)
+            for category, lang, feed_url in LIVE_RSS_FEEDS
+        ]
+        for future in as_completed(futures):
+            for entry in future.result():
+                key = entry["title"].lower()
+                if key in seen_titles:
+                    continue
+                seen_titles.add(key)
+                collected.append(entry)
+
+    if collected:
+        _HEADLINES_CACHE["ts"] = now
+        _HEADLINES_CACHE["items"] = collected
+        shuffled = list(collected)
+    else:
+        shuffled = list(_HEADLINES_CACHE["items"])
+
+    random.shuffle(shuffled)
+    return shuffled[:limit]

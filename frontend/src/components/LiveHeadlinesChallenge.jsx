@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { getLiveHeadlines } from "../api/client";
 
-const TOPICS = ["All", "News", "Health", "AI & Tech", "Urdu News"];
+const TOPICS = ["All", "Crypto", "Finance", "AI & Tech", "Health", "News", "Urdu News"];
 
 export default function LiveHeadlinesChallenge({ onVerifyHeadline }) {
   const [items, setItems] = useState([]);
@@ -26,7 +26,7 @@ export default function LiveHeadlinesChallenge({ onVerifyHeadline }) {
     setLoading(true);
     setError("");
     try {
-      const data = await getLiveHeadlines(20, forceRefresh);
+      const data = await getLiveHeadlines(36, forceRefresh);
       setItems(Array.isArray(data?.items) ? data.items : []);
     } catch (err) {
       setItems([]);
@@ -39,6 +39,14 @@ export default function LiveHeadlinesChallenge({ onVerifyHeadline }) {
   useEffect(() => {
     loadHeadlines(false);
   }, [loadHeadlines]);
+
+  const topicCounts = useMemo(() => {
+    const counts = { All: items.length };
+    for (const item of items) {
+      counts[item.category] = (counts[item.category] || 0) + 1;
+    }
+    return counts;
+  }, [items]);
 
   const filtered = useMemo(() => {
     if (topic === "All") return items;
@@ -100,6 +108,7 @@ export default function LiveHeadlinesChallenge({ onVerifyHeadline }) {
       <div className="mt-3 flex flex-wrap gap-1.5">
         {TOPICS.map((t) => {
           const active = topic === t;
+          const count = topicCounts[t] || 0;
           return (
             <button
               key={t}
@@ -112,6 +121,7 @@ export default function LiveHeadlinesChallenge({ onVerifyHeadline }) {
               }`}
             >
               {t}
+              {!loading && count > 0 ? ` (${count})` : ""}
             </button>
           );
         })}
@@ -146,12 +156,12 @@ export default function LiveHeadlinesChallenge({ onVerifyHeadline }) {
               } ${paused ? "tl-marquee-paused" : ""}`}
             >
               {trackItems.map((item, idx) => {
-                const key = `${item.title}-${idx % filtered.length}`;
-                const userGuess = guesses[key];
+                const stableKey = item.url || item.title;
+                const userGuess = guesses[stableKey];
 
                 return (
                   <article
-                    key={`${key}-${idx}`}
+                    key={`${stableKey}-${idx}`}
                     className="rounded-xl border border-[#c6d6e8] bg-white p-3 transition hover:border-blue-400 dark:border-[#223352] dark:bg-[#132038] dark:hover:border-sky-500/60"
                   >
                     <div className="flex items-center justify-between gap-2 text-[11px]">
@@ -175,7 +185,7 @@ export default function LiveHeadlinesChallenge({ onVerifyHeadline }) {
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"
-                            onClick={() => handleGuess(key, "REAL")}
+                            onClick={() => handleGuess(stableKey, "REAL")}
                             className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300"
                           >
                             <CheckCircle2 className="h-3 w-3" />
@@ -183,7 +193,7 @@ export default function LiveHeadlinesChallenge({ onVerifyHeadline }) {
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleGuess(key, "SUSPICIOUS")}
+                            onClick={() => handleGuess(stableKey, "SUSPICIOUS")}
                             className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900 hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300"
                           >
                             <AlertTriangle className="h-3 w-3" />
