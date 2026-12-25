@@ -1,0 +1,44 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  body {
+    margin: 0;
+    background-color: #dce7f3;
+    color: #0f172a;
+    font-family: "Inter", "Noto Naskh Arabic", system-ui, -apple-system,
+      BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .dark body {
+    background-color: #09111f;
+    color: #f1f5f9;
+  }
+
+  [dir="auto"],
+  [dir="rtl"] {
+    font-family: "Noto Naskh Arabic", "Inter", system-ui, sans-serif;
+    line-height: 1.75;
+  }
+}
+
+@keyframes tl-marquee-vertical {
+  0% {
+    transform: translateY(0%);
+  }
+  100% {
+    transform: translateY(-50%);
+  }
+}
+
+.tl-marquee-track {
+  animation: tl-marquee-vertical 38s linear infinite;
+  will-change: transform;
+}
+
+.tl-marquee-viewport:hover .tl-marquee-track,
+.tl-marquee-viewport:focus-within .tl-marquee-track,
+.tl-marquee-paused {
+  animation-play-state: paused;
+}
