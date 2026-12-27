@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Columns2, Info, SlidersHorizontal } from "lucide-react";
+import { Columns2, Download, Info, SlidersHorizontal } from "lucide-react";
 import { formatPercent } from "../utils/verdict";
 
 export default function HeatmapViewer({
@@ -22,6 +22,9 @@ export default function HeatmapViewer({
   }, [hasFace, hasScene]);
 
   const active = tab === "face" ? faceHeatmap : sceneHeatmap;
+  const downloadExt = active?.heatmap_image?.startsWith("data:image/jpeg")
+    ? "jpg"
+    : "png";
 
   return (
     <section
@@ -123,6 +126,15 @@ export default function HeatmapViewer({
                   className="w-20 accent-blue-600"
                 />
               </label>
+
+              <a
+                href={active.heatmap_image}
+                download={`truthlens_${tab}_frame_${active.frame_index ?? "peak"}.${downloadExt}`}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#c6d6e8] bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:border-[#223352] dark:bg-[#132038] dark:text-slate-200 dark:hover:bg-[#1a2b4a]"
+              >
+                <Download className="h-3 w-3" aria-hidden="true" />
+                Download
+              </a>
             </div>
           </div>
 

@@ -3,6 +3,8 @@ import {
   ScanSearch,
   History as HistoryIcon,
   BarChart3,
+  User as UserIcon,
+  ShieldAlert,
   Sun,
   Moon,
 } from "lucide-react";
@@ -12,6 +14,8 @@ export const NAV_ITEMS = [
   { id: "analyzer", label: "Analyzer", icon: ScanSearch },
   { id: "history", label: "History", icon: HistoryIcon },
   { id: "analytics", label: "Analytics", icon: BarChart3 },
+  { id: "profile", label: "Profile", icon: UserIcon },
+  { id: "admin", label: "Admin", icon: ShieldAlert, adminOnly: true },
 ];
 
 export function TruthLensLogo({ lightText = false }) {
@@ -39,9 +43,22 @@ export function TruthLensLogo({ lightText = false }) {
             lightText ? "text-white" : "text-slate-900 dark:text-slate-100"
           }`}
         >
-          TruthLens <span className={lightText ? "text-sky-400" : "text-blue-600 dark:text-sky-400"}>AI</span>
+          TruthLens{" "}
+          <span
+            className={
+              lightText ? "text-sky-400" : "text-blue-600 dark:text-sky-400"
+            }
+          >
+            AI
+          </span>
         </p>
-        <p className={`text-[11px] font-medium ${lightText ? "text-slate-300" : "text-slate-500 dark:text-slate-400"}`}>
+        <p
+          className={`text-[11px] font-medium ${
+            lightText
+              ? "text-slate-300"
+              : "text-slate-500 dark:text-slate-400"
+          }`}
+        >
           Media Verification
         </p>
       </div>
@@ -56,7 +73,11 @@ export default function Sidebar({
   modelCount,
   isDark,
   onToggleTheme,
+  isAdmin = false,
+  quotaLabel = "",
 }) {
+  const visibleNav = NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin);
+
   return (
     <>
       {/* Desktop Deep Navy Sidebar (Tinted surface — keeps page ~30% white) */}
@@ -66,7 +87,7 @@ export default function Sidebar({
         </div>
 
         <nav aria-label="Primary navigation" className="flex-1 space-y-1.5">
-          {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+          {visibleNav.map(({ id, label, icon: Icon }) => {
             const active = activeTab === id;
             return (
               <button
@@ -87,7 +108,12 @@ export default function Sidebar({
                   />
                   {label}
                 </span>
-                {active && <span className="h-1.5 w-1.5 rounded-full bg-sky-200" aria-hidden="true" />}
+                {active && (
+                  <span
+                    className="h-1.5 w-1.5 rounded-full bg-sky-200"
+                    aria-hidden="true"
+                  />
+                )}
               </button>
             );
           })}
@@ -109,7 +135,7 @@ export default function Sidebar({
           </span>
         </button>
 
-        {/* API Status Card */}
+        {/* API Status & Quota Card */}
         <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5">
           <div className="flex items-center gap-2 text-xs font-semibold text-white">
             <span
@@ -123,6 +149,11 @@ export default function Sidebar({
               ? `${modelCount || 0} detection engines loaded`
               : "Start FastAPI on port 8000"}
           </p>
+          {quotaLabel && (
+            <p className="mt-1 text-[11px] font-medium text-sky-300">
+              Quota: {quotaLabel}
+            </p>
+          )}
         </div>
       </aside>
 
@@ -131,8 +162,8 @@ export default function Sidebar({
         aria-label="Mobile navigation"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-[#c6d6e8] bg-[#e8f0f9]/95 backdrop-blur-md dark:border-[#1e2d45] dark:bg-[#0d182b]/95 lg:hidden"
       >
-        <div className="mx-auto grid max-w-lg grid-cols-4">
-          {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+        <div className="mx-auto grid max-w-lg auto-cols-fr grid-flow-col">
+          {visibleNav.map(({ id, label, icon: Icon }) => {
             const active = activeTab === id;
             return (
               <button
@@ -140,14 +171,14 @@ export default function Sidebar({
                 type="button"
                 onClick={() => onSelectTab(id)}
                 aria-current={active ? "page" : undefined}
-                className={`flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600 ${
+                className={`flex min-w-0 flex-col items-center justify-center gap-1 px-1 py-2.5 text-[10px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600 sm:text-[11px] ${
                   active
                     ? "text-blue-700 dark:text-sky-400"
                     : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
                 }`}
               >
-                <Icon className="h-4 w-4" aria-hidden="true" />
-                <span>{label}</span>
+                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">{label}</span>
               </button>
             );
           })}

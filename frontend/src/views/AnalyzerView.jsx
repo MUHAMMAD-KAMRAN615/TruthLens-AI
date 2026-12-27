@@ -11,6 +11,7 @@ import {
 import { analyzeText, analyzeVideo } from "../api/client";
 import TextResult from "../components/TextResult";
 import VideoResult from "../components/VideoResult";
+import ReportFeedbackBox from "../components/ReportFeedbackBox";
 
 const QUICK_SAMPLES = [
   {
@@ -51,6 +52,7 @@ export default function AnalyzerView({
   const [videoResult, setVideoResult] = useState(null);
 
   const abortRef = useRef(null);
+  const hasAutoRunRef = useRef(false);
 
   const runTextCheck = useCallback(
     async (value) => {
@@ -78,7 +80,8 @@ export default function AnalyzerView({
   );
 
   useEffect(() => {
-    if (autoRun && initialText && isOnline) {
+    if (autoRun && initialText && isOnline && !hasAutoRunRef.current) {
+      hasAutoRunRef.current = true;
       runTextCheck(initialText);
     }
     return () => {
@@ -353,8 +356,18 @@ export default function AnalyzerView({
         </form>
       )}
 
-      {mode === "text" && textResult && <TextResult result={textResult} />}
-      {mode === "video" && videoResult && <VideoResult result={videoResult} isDark={isDark} />}
+      {mode === "text" && textResult && (
+        <>
+          <TextResult result={textResult} />
+          <ReportFeedbackBox key={textResult.id} checkId={textResult.id} />
+        </>
+      )}
+      {mode === "video" && videoResult && (
+        <>
+          <VideoResult result={videoResult} isDark={isDark} />
+          <ReportFeedbackBox key={videoResult.id} checkId={videoResult.id} />
+        </>
+      )}
     </div>
   );
 }
